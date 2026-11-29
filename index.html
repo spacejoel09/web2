@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Currency converter</title>
+	<link rel="icon" href="">
+	<link rel="stylesheet" href="./normalize.css">
+	<link rel="stylesheet" href="./style.css">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Gaegu&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
+</head>
+<body>
+	<header class="top-actions">
+		<button class="top-button" id="historyButton" type="button">History</button>
+		<button class="top-button" id="themeButton" type="button">Dark mode</button>
+	</header>
+
+	<main class="page">
+		<section class="converter" aria-labelledby="converterTitle">
+			<h1 id="converterTitle">Currency Converter</h1>
+			<p class="subtitle">Enter amount and select currencies</p>
+
+			<form id="converterForm">
+				<label for="fromCurrency">From:</label>
+				<select id="fromCurrency" name="from">
+					<option value="CNY">CNY - Chinese Yuan</option>
+					<option value="USD">USD - US Dollar</option>
+					<option value="EUR">EUR - Euro</option>
+					<option value="GBP">GBP - British Pound</option>
+					<option value="JPY">JPY - Japanese Yen</option>
+					<option value="KGS">KGS - Kyrgyzstani Som</option>
+					<option value="KZT">KZT - Kazakhstani Tenge</option>
+					<option value="RUB">RUB - Russian Ruble</option>
+				</select>
+
+				<label for="toCurrency">To:</label>
+				<select id="toCurrency" name="to">
+					<option value="USD">USD - US Dollar</option>
+					<option value="CNY">CNY - Chinese Yuan</option>
+					<option value="EUR">EUR - Euro</option>
+					<option value="GBP">GBP - British Pound</option>
+					<option value="JPY">JPY - Japanese Yen</option>
+					<option value="KGS">KGS - Kyrgyzstani Som</option>
+					<option value="KZT">KZT - Kazakhstani Tenge</option>
+					<option value="RUB">RUB - Russian Ruble</option>
+				</select>
+
+				<label for="amount">Amount:</label>
+				<input id="amount" name="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="Enter amount">
+
+				<button class="convert-button" type="submit">Convert</button>
+			</form>
+
+			<div class="result" aria-live="polite">
+				<p>Converted: <span id="convertedValue"></span></p>
+				<p>Rate: <span id="rateValue"></span></p>
+			</div>
+		</section>
+	</main>
+
+	<script src="./main.js"></script>
+</body>
+</html>
