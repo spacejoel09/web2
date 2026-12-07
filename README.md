@@ -14,8 +14,8 @@
 ## Ссылки
 
 [Figma](https://www.figma.com/design/CPlp1RjBcOEqBqxn9NS2qx/To-do-list--Community-?node-id=0-1&p=f&t=gmJC4pSeUzwIiQK2-0)
-[Website]()
-[Presentation]()
+[Website](https://spacejoel09.github.io/web2/)
+[Presentation](https://drive.google.com/file/d/1tFRK6YbQNXyiDWs6TClh8glXX7WgAL8a/view?usp=drive_link)
 
 ### Данные и сохранение
 

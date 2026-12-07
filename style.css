@@ -1059,3 +1059,13 @@ body { background: var(--page); color: var(--text); }
 	outline: 2px solid var(--blue);
 	outline-offset: 2px;
 }
+
+.quick-task-tools button.selected {
+	background: var(--blue-soft);
+	color: var(--blue);
+}
+
+.menu-popover button[aria-pressed="true"] {
+	background: var(--blue-soft);
+	color: var(--blue);
+}

@@ -11,6 +11,9 @@ let filter = 'tasks';
 let selectedId = null;
 let showCompleted = false;
 let customLists = saved.lists || [];
+let pendingMeta = {};
+let sortBy = 'created';
+let groupByCategory = false;
 
 function save() {
 	localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, lists: customLists }));
@@ -34,19 +37,44 @@ function matches(task) {
 }
 
 function taskHtml(task) {
+	const details = [task.dueDate && `Due: ${task.dueDate}`, task.reminder, task.repeat].filter(Boolean).join(' · ');
 	return `<li class="task-item ${task.completed ? 'completed' : ''}" data-id="${escapeHtml(task.id)}">
-		<button class="task-check" data-action="complete" aria-label="Отметить задачу"></button>
-		<button class="task-copy" data-action="open"><strong>${escapeHtml(task.title)}</strong></button>
-		<button class="task-star ${task.important ? 'starred' : ''}" data-action="important" aria-label="Важная задача"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button>
+		<button class="task-check" data-action="complete" aria-label="Mark as complete"></button>
+		<button class="task-copy" data-action="open"><strong>${escapeHtml(task.title)}</strong>${details ? `<small>${escapeHtml(details)}</small>` : ''}</button>
+		<button class="task-star ${task.important ? 'starred' : ''}" data-action="important" aria-label="Important task"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button>
 	</li>`;
+}
+
+function sortTasks(list) {
+	const sorters = {
+		important: (a, b) => Number(b.important) - Number(a.important),
+		completed: (a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''),
+		myday: (a, b) => Number(b.myDay) - Number(a.myDay),
+		alphabetic: (a, b) => a.title.localeCompare(b.title),
+		created: (a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''),
+	};
+	return list.sort(sorters[sortBy] || sorters.created);
+}
+
+function renderTaskList(list, element) {
+	if (!groupByCategory) {
+		element.innerHTML = list.map(taskHtml).join('');
+		return;
+	}
+	const groups = list.reduce((result, task) => {
+		const name = task.category || 'No Category';
+		(result[name] ||= []).push(task);
+		return result;
+	}, {});
+	element.innerHTML = Object.entries(groups).map(([name, group]) => `<li class="task-group-label">${escapeHtml(name)}</li>${group.map(taskHtml).join('')}`).join('');
 }
 
 function render() {
 	const visible = tasks.filter(matches);
-	const active = visible.filter(task => !task.completed);
-	const done = visible.filter(task => task.completed);
-	taskList.innerHTML = active.map(taskHtml).join('');
-	completedList.innerHTML = done.map(taskHtml).join('');
+	const active = sortTasks(visible.filter(task => !task.completed));
+	const done = sortTasks(visible.filter(task => task.completed));
+	renderTaskList(active, taskList);
+	renderTaskList(done, completedList);
 	completedList.classList.toggle('collapsed', !showCompleted);
 	$('#completedCount').textContent = done.length;
 	$('#completedToggle').hidden = !done.length;
@@ -92,8 +120,13 @@ async function sync(task, method) {
 function addTask() {
 	const title = input.value.trim();
 	if (!title) return;
-	const task = { id: `local-${Date.now()}`, title, completed: false, important: filter === 'important', myDay: filter === 'today', listId: filter.startsWith('list:') ? filter.slice(5) : 'tasks' };
+	const task = { id: `local-${Date.now()}`, title, completed: false, important: filter === 'important', myDay: filter === 'today', listId: filter.startsWith('list:') ? filter.slice(5) : 'tasks', createdAt: new Date().toISOString(), ...pendingMeta };
 	tasks.unshift(task);
+	pendingMeta = {};
+	document.querySelectorAll('.quick-task-tools [data-menu]').forEach(button => {
+		button.classList.remove('selected');
+		button.setAttribute('aria-pressed', 'false');
+	});
 	input.value = '';
 	save(); render(); sync(task, 'POST');
 }
@@ -122,12 +155,15 @@ function handleTaskClick(event) {
 		updateDetails();
 		return;
 	}
-	if (action === 'complete') task.completed = !task.completed;
+	if (action === 'complete') {
+		task.completed = !task.completed;
+		task.completedAt = task.completed ? new Date().toISOString() : '';
+	}
 	if (action === 'important') task.important = !task.important;
 	save(); render(); sync(task, 'PUT');
 }
 
-// The linked API is a demo: write requests are echoed, while tasks stay saved locally
+// The linked API is a demo write requests are echoed while tasks stay saved locally
 async function loadTasks() {
 	setApiStatus('Connecting to DummyJSON…');
 	try {
@@ -154,6 +190,8 @@ $('.sidebar-nav').addEventListener('click', event => {
 	const item = event.target.closest('.nav-item');
 	if (!item) return;
 	filter = item.dataset.list ? `list:${item.dataset.list}` : item.dataset.view;
+	closeMenus();
+	if (window.innerWidth <= 760) closeSidebar();
 	render();
 });
 $('#newListButton').addEventListener('click', () => {
@@ -173,8 +211,121 @@ $('#settingsPanel').addEventListener('click', event => {
 });
 $('#closeSettingsPanel').addEventListener('click', closeDetails);
 
-// Keep the simple task flow focused; advanced controls in the template are hidden
-document.querySelectorAll('[data-menu], [data-meta-choice], .settings-step, .settings-group, .settings-add-note').forEach(item => item.hidden = true);
-document.querySelectorAll('.nav-item[data-view="today"], .nav-item[data-view="planned"], .nav-item[data-view="assigned"]').forEach(item => item.hidden = true);
+function closeMenus() {
+	document.querySelectorAll('.menu-popover').forEach(menu => { menu.hidden = true; });
+	$('#popoverBackdrop').hidden = true;
+	document.querySelectorAll('[data-menu]').forEach(button => button.setAttribute('aria-expanded', 'false'));
+}
+
+function openMenu(button) {
+	const menu = $(`#${button.dataset.menu}Menu`);
+	if (!menu) return;
+	closeMenus();
+	menu.hidden = false;
+	const rect = button.getBoundingClientRect();
+	const left = Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8);
+	const top = Math.min(rect.bottom + 6, window.innerHeight - menu.offsetHeight - 8);
+	menu.style.left = `${Math.max(8, left)}px`;
+	menu.style.top = `${Math.max(8, top)}px`;
+	button.setAttribute('aria-expanded', 'true');
+	$('#popoverBackdrop').hidden = false;
+}
+
+function chooseMeta(type, value) {
+	if (value === 'custom') {
+		const promptText = type === 'dueDate' ? 'Date (YYYY-MM-DD):' : type === 'reminder' ? 'Reminder:' : 'Repeat Interval:';
+		value = prompt(promptText, type === 'dueDate' ? localDate() : '');
+		if (!value) return closeMenus();
+	}
+	if (type === 'dueDate') {
+		const date = new Date();
+		if (value === 'today') value = localDate();
+		if (value === 'tomorrow' || value === 'next-week') {
+			date.setDate(date.getDate() + (value === 'tomorrow' ? 1 : 7));
+			value = localDate(date);
+		}
+	}
+	if (type === 'reminder') value = ({ 'later-today': 'Later today', tomorrow: 'Tomorrow', 'next-week': 'Next week' })[value] || value;
+	if (type === 'repeat') value = ({ daily: 'Daily', weekdays: 'Weekdays', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' })[value] || value;
+	pendingMeta[type] = value;
+	const trigger = $(`.quick-task-tools [data-menu="${type}"]`);
+	trigger?.classList.add('selected');
+	trigger?.setAttribute('aria-pressed', 'true');
+	closeMenus();
+}
+
+function localDate(date = new Date()) {
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, '0');
+	const day = String(date.getDate()).padStart(2, '0');
+	return `${year}-${month}-${day}`;
+}
+
+document.addEventListener('click', event => {
+	const trigger = event.target.closest('[data-menu]');
+	if (trigger) {
+		const menu = $(`#${trigger.dataset.menu}Menu`);
+		if (menu && !menu.hidden) closeMenus();
+		else openMenu(trigger);
+		return;
+	}
+	const meta = event.target.closest('[data-meta-choice]');
+	if (meta) return chooseMeta(meta.dataset.metaChoice, meta.dataset.value);
+	const sort = event.target.closest('[data-sort]');
+	if (sort) { sortBy = sort.dataset.sort; closeMenus(); render(); return; }
+	const group = event.target.closest('[data-group="category"]');
+	if (group) {
+		groupByCategory = !groupByCategory;
+		group.classList.toggle('selected', groupByCategory);
+		group.setAttribute('aria-pressed', String(groupByCategory));
+		closeMenus(); render();
+	}
+	if (event.target.closest('[data-list-action="print"]')) { closeMenus(); window.print(); }
+});
+
+$('#popoverBackdrop').addEventListener('click', closeMenus);
+
+const menuButton = $('.menu-button');
+const sidebar = $('#sidebar');
+const sidebarBackdrop = $('#sidebarBackdrop');
+function closeSidebar() {
+	sidebar.classList.remove('mobile-open');
+	sidebarBackdrop.hidden = true;
+	menuButton.setAttribute('aria-expanded', 'false');
+}
+menuButton.addEventListener('click', () => {
+	if (window.innerWidth <= 760) {
+		const opened = sidebar.classList.toggle('mobile-open');
+		sidebarBackdrop.hidden = !opened;
+		menuButton.setAttribute('aria-expanded', String(opened));
+	} else {
+		const collapsed = $('.app-shell').classList.toggle('sidebar-collapsed');
+		menuButton.setAttribute('aria-expanded', String(!collapsed));
+	}
+});
+sidebarBackdrop.addEventListener('click', closeSidebar);
+document.addEventListener('keydown', event => {
+	if (event.key === 'Escape') {
+		closeMenus();
+		if (window.innerWidth <= 760) closeSidebar();
+	}
+});
+window.addEventListener('resize', closeMenus);
+
+$('.settings-step').style.display = 'none';
+$('.settings-add-note').style.display = 'none';
+$('.settings-group').hidden = false;
+$('.settings-group').querySelectorAll('button').forEach(button => {
+	button.style.display = button.dataset.taskMeta === 'category' ? '' : 'none';
+});
+$('.settings-group [data-task-meta="category"]').addEventListener('click', () => {
+	const task = tasks.find(item => item.id === selectedId);
+	if (!task) return;
+	const category = prompt('Category:', task.category || 'Personal')?.trim();
+	if (!category) return;
+	task.category = category;
+	save(); render();
+});
+document.querySelectorAll('.nav-item[data-view="today"], .nav-item[data-view="planned"], .nav-item[data-view="assigned"]').forEach(item => { item.style.display = 'none'; });
 render();
 loadTasks();
