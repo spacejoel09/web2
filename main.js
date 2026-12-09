@@ -117,6 +117,22 @@ async function sync(task, method) {
 	}
 }
 
+async function fetchRandomTodos(limit = 8) {
+	const metadataResponse = await fetch(`${API}?limit=1`);
+	if (!metadataResponse.ok) throw new Error('API error');
+	const metadata = await metadataResponse.json();
+	const maxSkip = Math.max(0, Number(metadata.total) - limit);
+	const skip = Math.floor(Math.random() * (maxSkip + 1));
+	const response = await fetch(`${API}?limit=${limit}&skip=${skip}`);
+	if (!response.ok) throw new Error('API error');
+	const data = await response.json();
+	return data.todos;
+}
+
+function isApiSample(task) {
+	return task.source === 'api' || (task.remoteId && task.id === `api-${task.remoteId}`);
+}
+
 function addTask() {
 	const title = input.value.trim();
 	if (!title) return;
@@ -163,25 +179,29 @@ function handleTaskClick(event) {
 	save(); render(); sync(task, 'PUT');
 }
 
-// The linked API is a demo write requests are echoed while tasks stay saved locally
+// Demo todos are refreshed from a random API page; user-created tasks stay local.
 async function loadTasks() {
+	const randomButton = $('#randomTasksButton');
+	randomButton.disabled = true;
 	setApiStatus('Connecting to DummyJSON…');
 	try {
-		const response = await fetch(`${API}?limit=8`);
-		if (!response.ok) throw new Error('API error');
-		const data = await response.json();
-		if (!tasks.length) {
-			tasks = data.todos.map(todo => ({ id: `api-${todo.id}`, remoteId: todo.id, title: todo.todo, completed: todo.completed, important: false, listId: 'tasks' }));
-			save();
-		}
+		const todos = await fetchRandomTodos();
+		tasks = [
+			...tasks.filter(task => !isApiSample(task)),
+			...todos.map(todo => ({ id: `api-${todo.id}`, remoteId: todo.id, title: todo.todo, completed: todo.completed, important: false, listId: 'tasks', source: 'api' })),
+		];
+		save();
 		setApiStatus('DummyJSON demo connected');
 	} catch {
 		setApiStatus('API unavailable · saved on this device', true);
+	} finally {
+		randomButton.disabled = false;
+		render();
 	}
-	render();
 }
 
 $('#quickAddButton').addEventListener('click', addTask);
+$('#randomTasksButton').addEventListener('click', loadTasks);
 input.addEventListener('keydown', event => { if (event.key === 'Enter') addTask(); });
 taskList.addEventListener('click', handleTaskClick);
 completedList.addEventListener('click', handleTaskClick);
