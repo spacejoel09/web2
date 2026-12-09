@@ -186,9 +186,14 @@ async function loadTasks() {
 	setApiStatus('Connecting to DummyJSON…');
 	try {
 		const todos = await fetchRandomTodos();
+		const importantSamples = tasks.filter(task => isApiSample(task) && task.important);
+		const importantSampleIds = new Set(importantSamples.map(task => String(task.remoteId ?? task.id)));
 		tasks = [
 			...tasks.filter(task => !isApiSample(task)),
-			...todos.map(todo => ({ id: `api-${todo.id}`, remoteId: todo.id, title: todo.todo, completed: todo.completed, important: false, listId: 'tasks', source: 'api' })),
+			...importantSamples,
+			...todos
+				.filter(todo => !importantSampleIds.has(String(todo.id)))
+				.map(todo => ({ id: `api-${todo.id}`, remoteId: todo.id, title: todo.todo, completed: todo.completed, important: false, listId: 'tasks', source: 'api' })),
 		];
 		save();
 		setApiStatus('DummyJSON demo connected');
